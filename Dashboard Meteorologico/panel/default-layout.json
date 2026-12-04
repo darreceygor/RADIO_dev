@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "appearance": {
+    "gap": 8,
+    "radius": 12,
+    "fontScale": 1,
+    "accent": "#38bdf8"
+  },
+  "pages": [
+    {
+      "id": "clima",
+      "name": "Clima",
+      "landscape": [
+        {
+          "id": "clima-reloj",
+          "type": "clockLocal",
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2,
+          "hidden": false
+        },
+        {
+          "id": "clima-utc",
+          "type": "clockUtc",
+          "x": 0,
+          "y": 2,
+          "w": 3,
+          "h": 2,
+          "hidden": false
+        },
+        {
+          "id": "clima-sys",
+          "type": "equipment",
+          "x": 0,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "hidden": false
+        },
+        {
+          "id": "clima-temp",
+          "type": "temp",
+          "x": 3,
+          "y": 0,
+          "w": 5,
+          "h": 2,
+          "hidden": false
+        },
+        {
+          "id": "clima-hum",
+          "type": "humidity",
+          "x": 8,
+          "y": 0,
+          "w": 2,
+          "h": 1,
+          "hidden": false
+        },
+        {
+          "id": "clima-viento",
+          "type": "wind",
+          "x": 10,
+          "y": 0,
+          "w": 2,
+          "h": 1,
+          "hidden": false
+        },
+        {
+          "id": "clima-lluvia",
+          "type": "rain",
+          "x": 8,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "hidden": false
+        },
+        {
+          "id": "clima-sol",
+          "type": "sun",
+          "x": 10,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "hidden": false
+        },
+        {
+          "id": "clima-pronostico",
+          "type": "forecast",
+          "x": 3,
+          "y": 2,
+          "w": 9,
+          "h": 4,
+          "hidden": false
+        }
+      ],
+      "portrait": []
+    },
+    {
+      "id": "satelites",
+      "name": "Satélites",
+      "landscape": [
+        {
+          "id": "sat-proximo",
+          "type": "nextPass",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 3,
+          "hidden": false
+        },
+        {
+          "id": "sat-tabla",
+          "type": "passTable",
+          "x": 4,
+          "y": 0,
+          "w": 8,
+          "h": 6,
+          "hidden": false
+        },
+        {
+          "id": "sat-sys",
+          "type": "equipment",
+          "x": 0,
+          "y": 3,
+          "w": 4,
+          "h": 3,
+          "hidden": false
+        }
+      ],
+      "portrait": []
+    },
+    {
+      "id": "hf",
+      "name": "HF",
+      "landscape": [
+        {
+          "id": "hf-indices",
+          "type": "hfIndices",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 3,
+          "hidden": false
+        },
+        {
+          "id": "hf-bandas",
+          "type": "hfBands",
+          "x": 4,
+          "y": 0,
+          "w": 8,
+          "h": 6,
+          "hidden": false
+        },
+        {
+          "id": "hf-sys",
+          "type": "equipment",
+          "x": 0,
+          "y": 3,
+          "w": 4,
+          "h": 3,
+          "hidden": false
+        }
+      ],
+      "portrait": []
+    }
+  ]
+}

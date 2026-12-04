@@ -1,0 +1,20 @@
+{
+  "callsign": "LU9EFF",
+  "ssid": "10",
+  "passcode": "16564",
+  "modo": "aprsis",
+  "aprsis_server": "rotate.aprs2.net",
+  "aprsis_port": 14580,
+  "kiss_host": "127.0.0.1",
+  "kiss_port": 8001,
+  "kiss_path": "WIDE1-1",
+  "palabras": [
+    "PRUEBA10MIL"
+  ],
+  "respuesta": "TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.390",
+  "formato_hora": "%H:%M UTC",
+  "adif_band": "2m",
+  "adif_freq": "144.390",
+  "adif_mode": "PKT",
+  "gui_port": 8073
+}

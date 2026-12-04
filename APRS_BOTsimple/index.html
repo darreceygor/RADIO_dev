@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APRS BOTsimple</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h1>APRS BOTsimple <span class="mut mono" id="mycall"></span></h1>
+    <span id="status">...</span>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>Palabras clave</h2>
+      <textarea id="palabras" placeholder="UNA POR LINEA"></textarea>
+      <p class="mut">Una por línea. Se detectan como palabra completa, sin importar mayúsculas.</p>
+    </section>
+    <section>
+      <h2>Respuesta</h2>
+      <label>Texto (se agrega la hora UTC al final)
+        <input id="respuesta" class="mono" maxlength="60">
+      </label>
+      <p class="mut">Vista previa: <span class="mono" id="preview"></span> <span id="len"></span></p>
+      <details>
+        <summary>Conexión y ADIF</summary>
+        <div class="row">
+          <label>Indicativo <input id="callsign" class="mono" placeholder="LU1ABC"></label>
+          <label style="flex:0 1 90px;min-width:90px">SSID <input id="ssid" class="mono" type="number" min="0" max="15" placeholder="ninguno"></label>
+          <label>Modo
+            <select id="modo"><option value="aprsis">APRS-IS (internet)</option><option value="kiss">TNC KISS TCP (Direwolf)</option></select>
+          </label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label>Servidor APRS-IS <input id="aprsis_server"></label>
+          <label>Puerto <input id="aprsis_port" type="number"></label>
+          <label>Passcode (vacío = auto) <input id="passcode"></label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label>Host KISS <input id="kiss_host"></label>
+          <label>Puerto KISS <input id="kiss_port" type="number"></label>
+          <label>Path RF <input id="kiss_path"></label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label>ADIF banda <input id="adif_band"></label>
+          <label>ADIF frecuencia (MHz) <input id="adif_freq"></label>
+          <label>ADIF modo <input id="adif_mode"></label>
+        </div>
+      </details>
+    </section>
+  </div>
+  <div class="row" style="justify-content:flex-end;align-items:center">
+    <span id="saved"></span><button id="save">Guardar configuración</button>
+  </div>
+
+  <section>
+    <div class="row" style="justify-content:space-between;align-items:end;margin-bottom:10px">
+      <h2 style="margin:0">Contactos <span id="count"></span></h2>
+      <div class="row" style="flex:0 1 auto">
+        <label style="min-width:130px">Desde <input type="date" id="desde"></label>
+        <label style="min-width:130px">Hasta <input type="date" id="hasta"></label>
+        <a class="btn" id="adif" href="/export.adi">Exportar ADIF</a>
+        <a class="btn sec" href="/contactos.md" target="_blank">Ver .md</a>
+      </div>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Fecha</th><th>Hora UTC</th><th>Indicativo</th><th>Palabra</th><th>Mensaje recibido</th><th>Respuesta</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Actividad</h2>
+    <pre id="events"></pre>
+  </section>
+</main>
+<script src="/main.js"></script>
+</body>
+</html>

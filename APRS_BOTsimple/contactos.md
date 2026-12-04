@@ -1,0 +1,9 @@
+# Registro de contactos APRS
+
+| Fecha (UTC) | Hora (UTC) | Indicativo | Palabra | Mensaje recibido | Respuesta enviada |
+|---|---|---|---|---|---|
+| 2026-12-02 | 12:29:57 | LU9EFF-5 | SIMPLE | Simple | TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.93012:29 UTC |
+| 2026-12-02 | 12:30:41 | LU9EFF-5 | SIMPLE | Simple  | TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.93012:30 UTC |
+| 2026-12-02 | 12:32:27 | LU9EFF-5 | OTRA COSA | Otra cosa | TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.930 12:32 UTC |
+| 2026-12-02 | 16:18:20 | LU9EFF-5 | PRUEBA10MIL | Prueba10mil | TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.930 16:18 UTC |
+| 2026-12-02 | 16:22:08 | LU9EFF-5 | PRUEBA10MIL | Prueba10mil | TKS FOR CONTACT. REG QRZ/LdA 2M PKT 144.39016:22 UTC |

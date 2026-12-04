@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Panel · Editor</title>
+</head>
+<body>
+  <header class="ed-top">
+    <div class="ed-logo">RADIO PANEL <span>editor</span></div>
+    <div class="ed-top-actions">
+      <button id="btn-preview" class="btn-ghost" type="button">Vista previa</button>
+      <button id="btn-export" class="btn-primary" type="button">Exportar JSON</button>
+      <button id="btn-import" class="btn-ghost" type="button">Importar</button>
+      <button id="btn-reset" class="btn-ghost" type="button">Reset</button>
+      <input id="file-import" type="file" accept="application/json,.json" hidden />
+    </div>
+  </header>
+
+  <div class="ed-main">
+    <aside class="ed-left">
+      <section class="ed-section">
+        <div class="ed-section-head">
+          <span>Páginas</span>
+          <button id="btn-add-page" class="btn-mini" type="button" title="Agregar página">+</button>
+        </div>
+        <div id="pages-list" class="pages-list"></div>
+      </section>
+
+      <section class="ed-section ed-palette-section">
+        <div class="ed-section-head"><span>Widgets</span></div>
+        <div id="palette" class="palette"></div>
+      </section>
+    </aside>
+
+    <main class="ed-center">
+      <div class="ed-canvas-bar">
+        <div class="seg" id="orientation-seg">
+          <button data-orient="landscape" class="active" type="button">Horizontal 12×6</button>
+          <button data-orient="portrait" type="button">Vertical 6×12</button>
+        </div>
+        <div class="ed-hint" id="ed-hint"></div>
+      </div>
+      <div class="ed-stage">
+        <div class="phone-frame" id="phone-frame">
+          <div class="grid-stack" id="grid"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="ed-right">
+      <section class="ed-section">
+        <div class="ed-section-head"><span>Selección</span></div>
+        <div id="inspector" class="inspector">
+          <div class="ed-empty">Ningún widget seleccionado</div>
+        </div>
+      </section>
+
+      <section class="ed-section">
+        <div class="ed-section-head"><span>Apariencia</span></div>
+        <div class="appearance">
+          <label>Separación <input type="range" id="ap-gap" min="0" max="24" step="1" /></label>
+          <label>Radio <input type="range" id="ap-radius" min="0" max="28" step="1" /></label>
+          <label>Escala texto <input type="range" id="ap-font" min="0.7" max="1.5" step="0.05" /></label>
+          <label>Color acento <input type="color" id="ap-accent" /></label>
+        </div>
+      </section>
+
+      <section class="ed-section">
+        <div class="ed-section-head"><span>Exportar</span></div>
+        <div class="ed-mini" id="layout-summary"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="preview-modal" class="preview-modal">
+    <div class="preview-box">
+      <div class="preview-head">
+        <span id="preview-title">Vista previa</span>
+        <button id="btn-preview-close" class="btn-ghost" type="button">Cerrar</button>
+      </div>
+      <div class="preview-stage">
+        <div id="preview-frame" class="preview-frame"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/satellite.min.js"></script>
+  <script type="module" src="/src/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="description" content="Dashboard de clima, pases satelitales y propagación HF para estación fija.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>Estación Meteo & Propagación HF</title>
+  <script src="./satellite.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(21, 30, 48, 0.75);
+      --border: rgba(255, 255, 255, 0.08);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-local: #38bdf8;
+      --accent-utc: #f59e0b;
+      --accent-temp: #10b981;
+      --accent-sat: #ec4899;
+      --accent-hf: #a855f7;
+      --badge-good: #10b981;
+      --badge-fair: #f59e0b;
+      --badge-poor: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(28px, calc(env(safe-area-inset-right) + 16px));
+    }
+
+    button:focus-visible { outline: 2px solid var(--accent-local); outline-offset: 2px; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      min-height: 40px;
+      flex: 0 0 auto;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .station-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-local);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 34vw;
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: var(--card-bg);
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    .top-controls { display: flex; align-items: center; flex: 0 0 auto; }
+
+    .top-controls button {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+
+    .views-wrapper {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      padding-top: 8px;
+    }
+
+    .view-content { display: none; height: 100%; width: 100%; min-height: 0; }
+    .view-content.active { display: grid; }
+
+    #view-meteo.active { grid-template-columns: 36% 64%; gap: 12px; }
+    .left-col { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+    .clock-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 6px;
+      min-height: 0;
+    }
+    .clock-header { font-size: clamp(9px, 1.8vh, 13px); font-weight: 700; text-transform: uppercase; }
+    .clock-header.local { color: var(--accent-local); }
+    .clock-header.utc { color: var(--accent-utc); }
+    .clock-digits {
+      font-size: clamp(1.2rem, min(4.2vw, 9vh), 3.4rem);
+      font-weight: 800;
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.05;
+    }
+    .clock-subdate { font-size: clamp(9px, 1.7vh, 13px); color: var(--text-muted); margin-top: 2px; font-weight: 600; }
+    .status-bar { font-size: clamp(8px, 1.4vh, 11px); color: var(--text-muted); text-align: center; }
+
+    .right-col { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+    .temp-card {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.85));
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 12px;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex: 0 0 32%;
+      min-height: 0;
+    }
+    .temp-main { font-size: clamp(1.9rem, 5vw, 3.6rem); font-weight: 800; color: var(--accent-temp); line-height: 1; }
+    .metrics-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      min-height: 0;
+    }
+    .metric-title { font-size: 0.65rem; text-transform: uppercase; color: var(--text-muted); }
+    .metric-value { font-size: clamp(0.95rem, 2vw, 1.4rem); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .wind-arrow-wrapper {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, 0.06);
+    }
+    .wind-arrow { font-size: 0.95rem; font-weight: 900; color: var(--accent-local); transition: transform 0.5s ease-in-out; }
+
+    .forecast-card {
+      flex: 0 0 10vh;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.45vh 1vh;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .forecast-strip { flex: 1; display: flex; gap: 0; min-height: 0; }
+    .fc-day {
+      flex: 1;
+      padding: 0.2vh 0.4vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15vh;
+      min-width: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .fc-day:first-child { border-left: none; }
+    .fc-wd { font-size: clamp(6px, 1.25vh, 11px); color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+    .fc-ic { font-size: clamp(9px, 2.4vh, 22px); line-height: 1; }
+    .fc-t { font-size: clamp(7px, 1.7vh, 14px); display: flex; gap: 0.5vh; align-items: baseline; }
+    .fc-max { color: var(--text-main); font-weight: 700; }
+    .fc-min { color: var(--text-muted); }
+    .fc-pp { font-size: clamp(6px, 1.2vh, 10px); color: var(--accent-local); }
+
+    #view-satellites.active { grid-template-columns: 30% 70%; gap: 12px; }
+    .sat-sidebar {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .next-pass-box { text-align: center; }
+    .next-pass-box h3 { font-size: 0.72rem; color: var(--accent-sat); text-transform: uppercase; margin-bottom: 4px; }
+    .sat-highlight-name { font-size: 1.35rem; font-weight: 800; color: #fff; }
+    .sat-timer { font-size: 1.8rem; font-weight: 800; font-family: "Courier New", Courier, monospace; color: var(--accent-utc); margin: 4px 0; }
+    .sat-details { font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; }
+    .tle-status { font-size: 0.66rem; color: var(--text-muted); }
+    .sat-table-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; overflow-y: auto; }
+    .sat-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .sat-table th { text-align: left; padding: 6px; color: var(--text-muted); border-bottom: 1px solid var(--border); font-size: 0.68rem; text-transform: uppercase; }
+    .sat-table td { padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+    .sat-table tr.active-row { background: rgba(236, 72, 153, 0.12); font-weight: 600; }
+    .badge-el { padding: 2px 5px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; background: rgba(16, 185, 129, 0.2); color: var(--accent-temp); }
+
+    #view-hf.active { grid-template-columns: 34% 66%; gap: 12px; }
+    .hf-sidebar {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .hf-indices-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .solar-card {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+    .solar-card .title { font-size: 0.62rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+    .solar-card .num { font-size: 1.25rem; font-weight: 800; font-family: "Courier New", monospace; color: var(--accent-utc); margin-top: 1px; }
+    .solar-card .sub { font-size: 0.58rem; color: var(--text-muted); margin-top: 1px; }
+
+    .geomag-box {
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+    }
+    .geomag-box .label { font-size: 0.66rem; color: var(--text-muted); text-transform: uppercase; }
+    .geomag-box .state { font-size: 0.9rem; font-weight: 800; color: var(--accent-hf); margin-top: 2px; }
+
+    .hf-bands-container {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .hf-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .hf-bands-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .hf-bands-table th {
+      text-align: center;
+      padding: 5px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+    .hf-bands-table th:first-child { text-align: left; }
+    .hf-bands-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+    .hf-bands-table td:first-child { text-align: left; font-weight: 700; color: #fff; }
+
+    .cond-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .cond-good { background: rgba(16, 185, 129, 0.2); color: var(--badge-good); }
+    .cond-fair { background: rgba(245, 158, 11, 0.2); color: var(--badge-fair); }
+    .cond-poor { background: rgba(239, 68, 68, 0.2); color: var(--badge-poor); }
+
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85); display: none; align-items: center; justify-content: center; z-index: 100;
+      padding: 12px;
+    }
+    .modal-content { background: #111827; border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; }
+    .form-group { margin-bottom: 8px; }
+    .form-group label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; }
+    .form-group input, .form-group select { width: 100%; background: #1f2937; border: 1px solid var(--border); border-radius: 6px; color: #fff; padding: 6px 8px; font-size: 0.85rem; }
+    .form-row { display: flex; gap: 10px; }
+    .form-row .form-group { flex: 1; }
+    .btn-gps { background: rgba(56, 189, 248, 0.15); border: 1px solid var(--accent-local); color: var(--accent-local); padding: 6px 8px; border-radius: 6px; font-size: 0.75rem; cursor: pointer; margin-bottom: 8px; width: 100%; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .modal-actions button { padding: 6px 12px; border-radius: 6px; border: none; font-size: 0.85rem; cursor: pointer; }
+    .btn-save { background: var(--accent-local); color: #000; font-weight: 600; }
+    .btn-cancel { background: #374151; color: #fff; }
+
+    .stats-card {
+      flex: 0 0 10vh;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.5vh 1.2vh 0.35vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.2vh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sys-grid { display: flex; align-items: stretch; min-height: 0; }
+    .sys-col {
+      flex: 1;
+      min-width: 0;
+      padding: 0 0.4vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-left: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .sys-col:first-child { border-left: none; }
+    .sys-label {
+      font-size: clamp(6px, 1.3vh, 12px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .sys-val {
+      font-size: clamp(7px, 1.7vh, 14px);
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--text-main);
+      text-align: center;
+    }
+    #net-status { font-size: clamp(6px, 1.2vh, 11px); font-weight: 700; text-align: right; }
+    #net-status.online { color: var(--badge-good); }
+    #net-status.offline { color: var(--badge-poor); }
+    .batt-low { color: var(--badge-poor) !important; }
+
+    .orient-warning {
+      position: fixed; inset: 0; z-index: 200;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 24px;
+      font-size: 1rem;
+      color: var(--text-main);
+    }
+    .orient-warning span { font-size: 2.4rem; }
+
+    @media (orientation: portrait) and (max-width: 900px) {
+      .orient-warning { display: flex; }
+    }
+    @media (max-width: 860px) and (orientation: landscape) {
+      body { padding-right: 12px; padding-left: 10px; }
+      .station-title { display: none; }
+      .tab-btn { padding: 5px 8px; font-size: 0.72rem; }
+      .top-controls button { padding: 4px 7px; font-size: 0.74rem; margin-left: 4px; }
+    }
+    @media (max-height: 420px) {
+      .fc-pp { display: none; }
+      .next-pass-box h3 { margin-bottom: 0; }
+      .sat-timer { font-size: 1.4rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orient-warning" role="alert">
+    <span>📱</span>
+    <div>Girá el dispositivo a horizontal para ver el tablero completo.</div>
+  </div>
+
+  <header>
+    <div class="header-left">
+      <div class="station-title" id="disp-station-name">ESTACIÓN LOCAL</div>
+      <div class="tab-buttons" role="tablist" aria-label="Vistas">
+        <button class="tab-btn active" id="tab-btn-meteo" role="tab" aria-selected="true">☀️ Clima</button>
+        <button class="tab-btn" id="tab-btn-sat" role="tab" aria-selected="false">🛰️ Satélites</button>
+        <button class="tab-btn" id="tab-btn-hf" role="tab" aria-selected="false">📻 Propagación HF</button>
+      </div>
+    </div>
+    <div class="top-controls">
+      <button id="btn-refresh" title="Actualizar datos ahora" aria-label="Actualizar datos ahora">⟳</button>
+      <button id="btn-rotate" title="Alternar rotación automática de vistas">Rotación: OFF</button>
+      <button id="btn-fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+      <button id="btn-settings" title="Ajustes" aria-label="Ajustes">⚙</button>
+    </div>
+  </header>
+
+  <div class="views-wrapper">
+
+    <div class="view-content active" id="view-meteo" role="tabpanel">
+      <div class="left-col">
+        <div class="clock-card">
+          <div class="clock-header local">HORA LOCAL</div>
+          <div class="clock-digits" id="clock-local">--:--:--</div>
+          <div class="clock-subdate" id="date-local">---, --/--</div>
+        </div>
+        <div class="clock-card">
+          <div class="clock-header utc">HORA UTC</div>
+          <div class="clock-digits" id="clock-utc">--:--:--</div>
+          <div class="clock-subdate" id="date-utc">---, --/--</div>
+        </div>
+        <div class="status-bar" id="sync-status">Sincronizando clima...</div>
+        <div class="stats-card">
+          <div class="sys-grid">
+            <div class="sys-col">
+              <span class="sys-label">CPU</span>
+              <span class="sys-val" id="sys-cpu">--</span>
+            </div>
+            <div class="sys-col">
+              <span class="sys-label">RAM</span>
+              <span class="sys-val" id="sys-ram">--</span>
+            </div>
+            <div class="sys-col">
+              <span class="sys-label">BAT</span>
+              <span class="sys-val" id="sys-bat">--</span>
+            </div>
+          </div>
+          <span id="net-status">--</span>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="temp-card">
+          <div>
+            <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase;">Temperatura Actual</div>
+            <div class="temp-main" id="val-temp">--</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase;">Sensación</div>
+            <div style="font-size:1.1rem; font-weight:600;" id="val-apparent">--</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-title">Humedad</div>
+            <div class="metric-value" id="val-humidity">--%</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Viento</div>
+            <div class="metric-value">
+              <span id="val-wind-speed">--</span> <span id="val-wind-unit" style="font-size:0.75rem;">km/h</span>
+              <div class="wind-arrow-wrapper"><span class="wind-arrow" id="val-wind-arrow">↑</span></div>
+            </div>
+            <div style="font-size:0.7rem; color:var(--text-muted);" id="val-wind-dir">Dir: --</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Lluvia Hoy</div>
+            <div class="metric-value" id="val-rain">-- <span style="font-size:0.75rem;">mm</span></div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Sol (Sal / Pue)</div>
+            <div class="metric-value" id="val-sun" style="font-size:1.05rem;">--:-- / --:--</div>
+          </div>
+        </div>
+
+        <div class="forecast-card">
+          <div class="forecast-strip" id="forecast-strip" aria-label="Pronóstico 7 días"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view-content" id="view-satellites" role="tabpanel">
+      <div class="sat-sidebar">
+        <div class="next-pass-box">
+          <h3>Próximo Pase VHF</h3>
+          <div class="sat-highlight-name" id="next-sat-name">Calculando...</div>
+          <div class="sat-timer" id="next-sat-countdown">--:--:--</div>
+          <div class="sat-details" id="next-sat-details">Calculando órbita SGP4...</div>
+        </div>
+        <div style="text-align: center; border-top: 1px solid var(--border); padding-top: 8px;">
+          <div style="font-size: 0.7rem; color: var(--text-muted);">Ubicación QTH</div>
+          <div style="font-size: 0.8rem; font-weight: 600;" id="sat-coords-disp">--°, --°</div>
+          <div class="tle-status" id="tle-status">TLE: cargando...</div>
+        </div>
+      </div>
+
+      <div class="sat-table-container">
+        <table class="sat-table">
+          <thead>
+            <tr>
+              <th>Satélite</th>
+              <th>AOS (Local)</th>
+              <th>Duración</th>
+              <th>El. Máx</th>
+              <th>Trayectoria</th>
+              <th>Frecuencia Enlace VHF</th>
+            </tr>
+          </thead>
+          <tbody id="sat-table-body">
+            <tr><td colspan="6" style="text-align:center; padding:15px; color:var(--text-muted);">Calculando pases...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="view-content" id="view-hf" role="tabpanel">
+      <div class="hf-sidebar">
+        <div>
+          <div style="font-size:0.72rem; font-weight:700; color:var(--accent-hf); text-transform:uppercase; margin-bottom:6px; letter-spacing:0.06em;">
+            Índices Solares & Espacio
+          </div>
+          <div class="hf-indices-grid">
+            <div class="solar-card">
+              <div class="title">Flujo SFI</div>
+              <div class="num" id="hf-val-sfi">--</div>
+              <div class="sub">10.7cm Flux</div>
+            </div>
+            <div class="solar-card">
+              <div class="title">Manchas (SN)</div>
+              <div class="num" id="hf-val-sn">--</div>
+              <div class="sub">Sunspots</div>
+            </div>
+            <div class="solar-card">
+              <div class="title">Índice Kp</div>
+              <div class="num" id="hf-val-k">--</div>
+              <div class="sub">Geomagnético</div>
+            </div>
+            <div class="solar-card">
+              <div class="title">Rayos X</div>
+              <div class="num" id="hf-val-xray" style="font-size:1.05rem;">--</div>
+              <div class="sub">Absorción Capa D</div>
+            </div>
+            <div class="solar-card">
+              <div class="title">Índice A</div>
+              <div class="num" id="hf-val-a">--</div>
+              <div class="sub">Absorción estimada</div>
+            </div>
+            <div class="solar-card">
+              <div class="title">Viento Solar</div>
+              <div class="num" id="hf-val-wind" style="font-size:1rem;">--</div>
+              <div class="sub" id="hf-val-wind-sub">km/s</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="geomag-box">
+          <div class="label">Campo Geomagnético</div>
+          <div class="state" id="hf-geomag-desc">--</div>
+        </div>
+
+        <div style="text-align: center; font-size: 0.66rem; color: var(--text-muted);">
+          Telemetría NOAA SWPC · <span id="hf-updated">sin datos</span>
+        </div>
+      </div>
+
+      <div class="hf-bands-container">
+        <div>
+          <div class="hf-title-row">
+            <div style="font-size:0.85rem; font-weight:800; color:var(--accent-local); text-transform:uppercase;">
+              Estado Pronosticado de Bandas HF
+            </div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" id="hf-daynight-status">
+              Modo: --
+            </div>
+          </div>
+
+          <table class="hf-bands-table">
+            <thead>
+              <tr>
+                <th>Banda</th>
+                <th>Rango</th>
+                <th>Día</th>
+                <th>Noche</th>
+                <th>Recomendación DX</th>
+              </tr>
+            </thead>
+            <tbody id="hf-bands-body"></tbody>
+          </table>
+        </div>
+
+        <div style="font-size:0.72rem; color:var(--text-muted); padding-top:6px; border-top:1px solid var(--border); display:flex; justify-content:space-between; gap:8px;">
+          <span>SFI &gt; 150 = Bandas altas (10m/12m/15m) abiertas</span>
+          <span>Kp &lt; 3 = Bajo ruido de fondo</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="cfg-title">
+      <h2 id="cfg-title" style="font-size:1.1rem; margin-bottom:8px;">Ajustes de la Estación</h2>
+      <button class="btn-gps" id="btn-get-gps">📍 Obtener ubicación actual con el GPS del celular</button>
+      <div class="form-group">
+        <label for="cfg-name">Nombre / Distintiva:</label>
+        <input type="text" id="cfg-name">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cfg-lat">Latitud (°):</label>
+          <input type="number" step="any" id="cfg-lat" min="-90" max="90">
+        </div>
+        <div class="form-group">
+          <label for="cfg-lon">Longitud (°):</label>
+          <input type="number" step="any" id="cfg-lon" min="-180" max="180">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cfg-alt">Altitud (msnm):</label>
+          <input type="number" id="cfg-alt" min="0">
+        </div>
+        <div class="form-group">
+          <label for="cfg-refresh">Refresco clima (min):</label>
+          <input type="number" id="cfg-refresh" min="2" max="60">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cfg-temp-unit">Temperatura:</label>
+          <select id="cfg-temp-unit">
+            <option value="C">Celsius (°C)</option>
+            <option value="F">Fahrenheit (°F)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="cfg-wind-unit">Viento:</label>
+          <select id="cfg-wind-unit">
+            <option value="kmh">km/h</option>
+            <option value="mph">mph</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cfg-clock24">Formato de hora:</label>
+        <select id="cfg-clock24">
+          <option value="true">24 horas</option>
+          <option value="false">12 horas (AM/PM)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="btn-cfg-cancel">Cancelar</button>
+        <button class="btn-save" id="btn-cfg-save">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'meteo_horiz_config';
+    const TLE_CACHE_KEY = 'meteo_tle_cache';
+    const SOLAR_CACHE_KEY = 'meteo_solar_cache';
+
+    const DEFAULT_CONFIG = {
+      name: "ESTACIÓN LOCAL",
+      lat: -36.90,
+      lon: -60.32,
+      altMeters: 180,
+      refreshMinutes: 10,
+      tempUnit: 'C',
+      windUnit: 'kmh',
+      clock24: true
+    };
+
+    function loadConfig() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return Object.assign({}, DEFAULT_CONFIG, raw || {});
+      } catch (e) {
+        return Object.assign({}, DEFAULT_CONFIG);
+      }
+    }
+
+    let config = loadConfig();
+    let sunTimes = { sunrise: null, sunset: null };
+    let weatherTimer = null;
+    let solarTimer = null;
+    let passTimer = null;
+    let currentTab = 'meteo';
+
+    const $ = id => document.getElementById(id);
+
+    function degToCardinal(deg) {
+      const d = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+      return d[Math.round(deg / 22.5) % 16];
+    }
+
+    async function fetchWithTimeout(url, ms) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms || 9000);
+      try {
+        return await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchJSON(url, ms) {
+      const res = await fetchWithTimeout(url, ms);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+
+    const tabs = ['meteo', 'satellites', 'hf'];
+
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+      });
+      document.querySelectorAll('.view-content').forEach(view => view.classList.remove('active'));
+
+      const btnMap = { meteo: 'tab-btn-meteo', satellites: 'tab-btn-sat', hf: 'tab-btn-hf' };
+      const viewMap = { meteo: 'view-meteo', satellites: 'view-satellites', hf: 'view-hf' };
+      $(btnMap[tabId]).classList.add('active');
+      $(btnMap[tabId]).setAttribute('aria-selected', 'true');
+      $(viewMap[tabId]).classList.add('active');
+
+      if (tabId === 'hf') updateHFPropagation();
+      if (tabId === 'meteo') updateClocks();
+    }
+
+    let autoRotateInterval = null;
+    function startRotation() {
+      if (autoRotateInterval) clearInterval(autoRotateInterval);
+      autoRotateInterval = setInterval(() => {
+        const idx = tabs.indexOf(currentTab);
+        switchTab(tabs[(idx + 1) % tabs.length]);
+      }, 15000);
+    }
+
+    function toggleAutoRotate() {
+      const btn = $('btn-rotate');
+      if (autoRotateInterval) {
+        clearInterval(autoRotateInterval);
+        autoRotateInterval = null;
+        btn.textContent = "Rotación: OFF";
+        btn.style.color = "var(--text-main)";
+        btn.style.borderColor = "var(--border)";
+      } else {
+        btn.textContent = "Rotación: ON";
+        btn.style.color = "var(--accent-local)";
+        btn.style.borderColor = "var(--accent-local)";
+        startRotation();
+      }
+    }
+
+    $('tab-btn-meteo').addEventListener('click', () => { switchTab('meteo'); if (autoRotateInterval) startRotation(); });
+    $('tab-btn-sat').addEventListener('click', () => { switchTab('satellites'); if (autoRotateInterval) startRotation(); });
+    $('tab-btn-hf').addEventListener('click', () => { switchTab('hf'); if (autoRotateInterval) startRotation(); });
+    $('btn-rotate').addEventListener('click', toggleAutoRotate);
+
+    function updateClocks() {
+      const now = new Date();
+      const hour12 = !config.clock24;
+      $('clock-local').textContent = now.toLocaleTimeString('es-AR', { hour12: hour12 });
+      $('date-local').textContent = now.toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' }).toUpperCase();
+      $('clock-utc').textContent = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: hour12 });
+      $('date-utc').textContent = now.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: '2-digit' }).toUpperCase();
+    }
+    setInterval(updateClocks, 1000);
+    updateClocks();
+
+    function parseTimeToMinutes(hhmm) {
+      if (!hhmm) return null;
+      const parts = hhmm.split(':');
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (!isFinite(h) || !isFinite(m)) return null;
+      return h * 60 + m;
+    }
+
+    function isDaytime() {
+      const now = new Date();
+      const mins = now.getHours() * 60 + now.getMinutes();
+      if (sunTimes.sunrise != null && sunTimes.sunset != null) {
+        return mins >= sunTimes.sunrise && mins < sunTimes.sunset;
+      }
+      return mins >= 360 && mins < 1170;
+    }
+
+    function tempValue(c) {
+      return config.tempUnit === 'F' ? c * 9 / 5 + 32 : c;
+    }
+
+    function tempLabel(c) {
+      if (c == null || !isFinite(c)) return '--';
+      return Math.round(tempValue(c)) + '°' + config.tempUnit;
+    }
+
+    function windValue(kmh) {
+      return config.windUnit === 'mph' ? kmh * 0.621371 : kmh;
+    }
+
+    function windUnitLabel() {
+      return config.windUnit === 'mph' ? 'mph' : 'km/h';
+    }
+
+    const WMO_ICON = {
+      0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️',
+      51: '🌦️', 53: '🌦️', 55: '🌧️', 56: '🌧️', 57: '🌧️',
+      61: '🌧️', 63: '🌧️', 65: '🌧️', 66: '🌧️', 67: '🌧️',
+      71: '🌨️', 73: '🌨️', 75: '❄️', 77: '❄️',
+      80: '🌦️', 81: '🌧️', 82: '⛈️', 85: '🌨️', 86: '🌨️',
+      95: '⛈️', 96: '⛈️', 99: '⛈️'
+    };
+
+    function weatherEmoji(code) {
+      return WMO_ICON[code] || '🌡️';
+    }
+
+    function renderForecast(daily) {
+      const strip = $('forecast-strip');
+      strip.innerHTML = '';
+      if (!daily || !daily.time) return;
+      const count = Math.min(daily.time.length, 7);
+      for (let i = 0; i < count; i++) {
+        const dayDate = new Date(daily.time[i] + 'T12:00:00');
+        const wd = dayDate.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+        const maxT = daily.temperature_2m_max ? daily.temperature_2m_max[i] : null;
+        const minT = daily.temperature_2m_min ? daily.temperature_2m_min[i] : null;
+        const pp = daily.precipitation_probability_max ? daily.precipitation_probability_max[i] : null;
+        const el = document.createElement('div');
+        el.className = 'fc-day';
+        el.innerHTML =
+          '<div class="fc-wd">' + (i === 0 ? 'HOY' : wd.toUpperCase()) + '</div>' +
+          '<div class="fc-ic">' + weatherEmoji(daily.weather_code ? daily.weather_code[i] : null) + '</div>' +
+          '<div class="fc-t"><span class="fc-max">' + tempLabel(maxT) + '</span><span class="fc-min">' + tempLabel(minT) + '</span></div>' +
+          (pp != null ? '<div class="fc-pp">' + pp + '%</div>' : '');
+        strip.appendChild(el);
+      }
+    }
+
+    async function fetchWeather() {
+      $('disp-station-name').textContent = config.name;
+      $('sat-coords-disp').textContent = config.lat.toFixed(2) + '°, ' + config.lon.toFixed(2) + '° (' + config.altMeters + 'm)';
+
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + config.lat +
+        '&longitude=' + config.lon +
+        '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m,wind_direction_10m' +
+        '&daily=sunrise,sunset,precipitation_sum,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max' +
+        '&timezone=auto&forecast_days=7';
+
+      try {
+        $('sync-status').textContent = 'Sincronizando clima...';
+        const data = await (await fetchWithTimeout(url, 12000)).json();
+        if (!data.current) throw new Error('sin datos');
+
+        $('val-temp').textContent = tempLabel(data.current.temperature_2m);
+        $('val-apparent').textContent = tempLabel(data.current.apparent_temperature);
+        $('val-humidity').textContent = data.current.relative_humidity_2m + '%';
+
+        const speed = Math.round(windValue(data.current.wind_speed_10m));
+        const deg = data.current.wind_direction_10m;
+        $('val-wind-speed').textContent = speed;
+        $('val-wind-unit').textContent = windUnitLabel();
+        $('val-wind-dir').textContent = degToCardinal(deg) + ' (' + deg + '°)';
+        $('val-wind-arrow').style.transform = 'rotate(' + (deg + 180) + 'deg)';
+
+        const rain = (data.daily.precipitation_sum && data.daily.precipitation_sum[0] != null) ? data.daily.precipitation_sum[0] : 0;
+        $('val-rain').innerHTML = rain.toFixed(1) + ' <span style="font-size:0.75rem;">mm</span>';
+
+        const sunriseRaw = data.daily.sunrise[0].split('T')[1];
+        const sunsetRaw = data.daily.sunset[0].split('T')[1];
+        sunTimes.sunrise = parseTimeToMinutes(sunriseRaw);
+        sunTimes.sunset = parseTimeToMinutes(sunsetRaw);
+        $('val-sun').textContent = sunriseRaw + ' / ' + sunsetRaw;
+
+        renderForecast(data.daily);
+
+        const stamp = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: !config.clock24 });
+        $('sync-status').textContent = 'Actualizado: ' + stamp;
+        updateHFPropagation();
+      } catch (e) {
+        $('sync-status').textContent = 'Sin conexión o error Open-Meteo';
+      }
+    }
+
+    function scheduleWeather() {
+      if (weatherTimer) clearInterval(weatherTimer);
+      weatherTimer = setInterval(fetchWeather, Math.max(2, config.refreshMinutes) * 60000);
+    }
+
+    const SAT_TARGETS = [
+      { norad: 25544, name: "ISS (ZARYA)", freq: "145.800 MHz (FM / APRS)", fb: { tle1: "1 25544U 98067A   24080.52924769  .00014763  00000+0  26656-3 0  9997", tle2: "2 25544  51.6416 114.9317 0005470 118.8475  20.4796 15.49865181444655" } },
+      { norad: 33591, name: "NOAA 19", freq: "137.100 MHz (APT Meteo)", fb: { tle1: "1 33591U 09005A   24080.49089728  .00000109  00000+0  97401-4 0  9998", tle2: "2 33591  99.1923  81.5644 0013998 190.5891 169.5085 14.12457812779778" } },
+      { norad: 28654, name: "NOAA 18", freq: "137.9125 MHz (APT Meteo)", fb: { tle1: "1 28654U 05018A   24080.51245814  .00000142  00000+0  11717-3 0  9995", tle2: "2 28654  99.0436 122.1244 0014467  54.6732 305.5898 14.12658184970425" } },
+      { norad: 27607, name: "SO-50 (SaudiSat)", freq: "145.850 Rx / 436.795 Tx", fb: { tle1: "1 27607U 02058C   24080.47285197  .00000961  00000+0  18237-3 0  9998", tle2: "2 27607  64.5562 291.6882 0081822 253.9452 105.0215 14.75704147141512" } },
+      { norad: 43017, name: "AO-91 (RadFxSat)", freq: "145.960 Rx / 435.250 Tx", fb: { tle1: "1 43017U 17073E   24080.51860822  .00003014  00000+0  20456-3 0  9990", tle2: "2 43017  97.6896 160.7788 0244799 157.0754 204.6063 14.82565158342416" } }
+    ];
+
+    let satTLEs = {};
+    SAT_TARGETS.forEach(t => { satTLEs[t.norad] = t.fb; });
+    let calculatedPasses = [];
+
+    function parseTLEs(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const map = {};
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].charAt(0) === '1' && lines[i + 1] && lines[i + 1].charAt(0) === '2') {
+          const norad = parseInt(lines[i].substring(2, 7), 10);
+          if (isFinite(norad)) {
+            map[norad] = { tle1: lines[i], tle2: lines[i + 1] };
+          }
+          i++;
+        }
+      }
+      return map;
+    }
+
+    function tleEpochAgeDays(tle1) {
+      try {
+        const yy = parseInt(tle1.substring(18, 20), 10);
+        const doy = parseFloat(tle1.substring(20, 32));
+        const year = yy >= 57 ? 1900 + yy : 2000 + yy;
+        const epoch = Date.UTC(year, 0, 1) + (doy - 1) * 86400000;
+        return Math.max(0, (Date.now() - epoch) / 86400000);
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    async function fetchTLEs() {
+      let merged = {};
+
+      const results = await Promise.all(SAT_TARGETS.map(async target => {
+        try {
+          const res = await fetchWithTimeout('https://celestrak.org/NORAD/elements/gp.php?CATNR=' + target.norad + '&FORMAT=TLE', 9000);
+          const text = await res.text();
+          const parsed = parseTLEs(text);
+          return parsed[target.norad] || null;
+        } catch (e) {
+          return null;
+        }
+      }));
+
+      results.forEach((tle, idx) => {
+        if (tle) merged[SAT_TARGETS[idx].norad] = tle;
+      });
+
+      if (Object.keys(merged).length) {
+        try {
+          localStorage.setItem(TLE_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), map: merged }));
+        } catch (e) {}
+      } else {
+        try {
+          const cached = JSON.parse(localStorage.getItem(TLE_CACHE_KEY) || 'null');
+          if (cached && cached.map) merged = cached.map;
+        } catch (e) {}
+      }
+
+      let liveCount = 0;
+      SAT_TARGETS.forEach(t => {
+        if (merged[t.norad]) {
+          satTLEs[t.norad] = merged[t.norad];
+          liveCount++;
+        } else {
+          satTLEs[t.norad] = t.fb;
+        }
+      });
+
+      let oldest = 0;
+      SAT_TARGETS.forEach(t => {
+        const age = tleEpochAgeDays(satTLEs[t.norad].tle1);
+        if (age > oldest) oldest = age;
+      });
+
+      if (liveCount === SAT_TARGETS.length) {
+        $('tle-status').textContent = 'TLE: ' + (oldest < 1 ? 'menos de 24 h' : Math.round(oldest) + ' d de antigüedad');
+      } else if (liveCount > 0) {
+        $('tle-status').textContent = 'TLE: ' + liveCount + '/' + SAT_TARGETS.length + ' en vivo';
+      } else if (merged && Object.keys(merged).length) {
+        $('tle-status').textContent = 'TLE: cache (' + Math.round(oldest) + ' d)';
+      } else {
+        $('tle-status').textContent = 'TLE: fallback local (sin red)';
+      }
+
+      calculateRealPasses();
+    }
+
+    function calculateRealPasses() {
+      const tbody = $('sat-table-body');
+      if (typeof satellite === 'undefined') {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:15px; color:var(--badge-poor);">No se pudo cargar el motor SGP4 (satellite.js).</td></tr>';
+        return;
+      }
+
+      const observerGd = {
+        longitude: satellite.degreesToRadians(config.lon),
+        latitude: satellite.degreesToRadians(config.lat),
+        height: (config.altMeters || 180) / 1000
+      };
+
+      const now = new Date();
+      const endTime = new Date(now.getTime() + 24 * 3600 * 1000);
+      const passesFound = [];
+      const stepSeconds = 60;
+
+      SAT_TARGETS.forEach(target => {
+        const tle = satTLEs[target.norad];
+        if (!tle) return;
+        const satrec = satellite.twoline2satrec(tle.tle1, tle.tle2);
+        let inPass = false;
+        let passStart = null;
+        let maxElevation = 0;
+        let aosAzimuth = 0;
+        let losAzimuth = 0;
+
+        for (let t = now.getTime(); t < endTime.getTime(); t += stepSeconds * 1000) {
+          const sampleTime = new Date(t);
+          const posVel = satellite.propagate(satrec, sampleTime);
+          if (!posVel || !posVel.position) continue;
+
+          const gmst = satellite.gstime(sampleTime);
+          const positionEcf = satellite.eciToEcf(posVel.position, gmst);
+          const lookAngles = satellite.ecfToLookAngles(observerGd, positionEcf);
+
+          const elDeg = satellite.radiansToDegrees(lookAngles.elevation);
+          const azDeg = satellite.radiansToDegrees(lookAngles.azimuth);
+
+          if (elDeg > 0) {
+            if (!inPass) {
+              inPass = true;
+              passStart = sampleTime;
+              maxElevation = elDeg;
+              aosAzimuth = azDeg;
+            } else if (elDeg > maxElevation) {
+              maxElevation = elDeg;
+            }
+            losAzimuth = azDeg;
+          } else if (inPass) {
+            inPass = false;
+            const durationMin = Math.round((sampleTime.getTime() - passStart.getTime()) / 60000);
+            if (maxElevation >= 10 && durationMin >= 3) {
+              passesFound.push({
+                name: target.name,
+                freq: target.freq,
+                startTime: passStart,
+                durationStr: durationMin + ' min',
+                durationMs: sampleTime.getTime() - passStart.getTime(),
+                maxEl: Math.round(maxElevation),
+                path: degToCardinal(aosAzimuth) + ' → ' + degToCardinal(losAzimuth)
+              });
+            }
+          }
+        }
+      });
+
+      passesFound.sort((a, b) => a.startTime - b.startTime);
+      calculatedPasses = passesFound;
+      renderSatelliteUI();
+    }
+
+    function renderSatelliteUI() {
+      const tbody = $('sat-table-body');
+      tbody.innerHTML = '';
+
+      if (calculatedPasses.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:15px; color:var(--text-muted);">Sin pases calculados &gt; 10° en 24h.</td></tr>';
+        $('next-sat-name').textContent = 'Sin pases';
+        $('next-sat-details').textContent = 'No hay pases sobre 10° en las próximas 24 h.';
+        return;
+      }
+
+      calculatedPasses.forEach((p, idx) => {
+        const tr = document.createElement('tr');
+        if (idx === 0) tr.className = 'active-row';
+        tr.innerHTML =
+          '<td><strong>' + p.name + '</strong></td>' +
+          '<td>' + p.startTime.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: !config.clock24 }) + '</td>' +
+          '<td>' + p.durationStr + '</td>' +
+          '<td><span class="badge-el">' + p.maxEl + '°</span></td>' +
+          '<td>' + p.path + '</td>' +
+          '<td style="font-family:monospace; color:var(--accent-utc);">' + p.freq + '</td>';
+        tbody.appendChild(tr);
+      });
+
+      const next = calculatedPasses[0];
+      $('next-sat-name').textContent = next.name;
+      $('next-sat-details').innerHTML =
+        'Elevación Máx: <strong>' + next.maxEl + '°</strong><br>' +
+        'Trayectoria: <strong>' + next.path + '</strong><br>' +
+        'Duración: <strong>' + next.durationStr + '</strong>';
+    }
+
+    setInterval(() => {
+      if (calculatedPasses.length === 0) return;
+      const next = calculatedPasses[0];
+      const diffMs = next.startTime.getTime() - Date.now();
+      const timerEl = $('next-sat-countdown');
+
+      if (diffMs > 0) {
+        const totalSec = Math.floor(diffMs / 1000);
+        const h = Math.floor(totalSec / 3600).toString().padStart(2, '0');
+        const m = Math.floor((totalSec % 3600) / 60).toString().padStart(2, '0');
+        const s = (totalSec % 60).toString().padStart(2, '0');
+        timerEl.textContent = h + ':' + m + ':' + s;
+        timerEl.style.color = 'var(--accent-utc)';
+      } else if (diffMs > -next.durationMs) {
+        timerEl.textContent = '¡EN PASE (AOS)!';
+        timerEl.style.color = 'var(--accent-temp)';
+      } else {
+        calculateRealPasses();
+      }
+    }, 1000);
+
+    let hfData = {
+      sfi: null,
+      sn: null,
+      kIndex: null,
+      xray: null,
+      windSpeed: null,
+      imfBt: null,
+      imfBz: null,
+      updated: null
+    };
+
+    function loadSolarCache() {
+      try {
+        const cached = JSON.parse(localStorage.getItem(SOLAR_CACHE_KEY) || 'null');
+        if (cached) Object.assign(hfData, cached);
+      } catch (e) {}
+    }
+
+    function classifyXray(flux) {
+      if (flux < 1e-7) return 'A' + (flux * 1e8).toFixed(1);
+      if (flux < 1e-6) return 'B' + (flux * 1e7).toFixed(1);
+      if (flux < 1e-5) return 'C' + (flux * 1e6).toFixed(1);
+      if (flux < 1e-4) return 'M' + (flux * 1e5).toFixed(1);
+      return 'X' + (flux * 1e4).toFixed(1);
+    }
+
+    async function fetchSolarData() {
+      try {
+        let d = await fetchJSON('https://services.swpc.noaa.gov/products/summary/10cm-flux.json');
+        let flux = Array.isArray(d) ? (d[d.length - 1] || {}).flux : d && d.flux;
+        if (isFinite(flux)) hfData.sfi = Math.round(flux);
+      } catch (e) {
+        try {
+          const arr = await fetchJSON('https://services.swpc.noaa.gov/json/f107_cm_flux.json');
+          const last = arr[arr.length - 1];
+          if (last && isFinite(last.flux)) hfData.sfi = Math.round(last.flux);
+        } catch (e2) {}
+      }
+
+      try {
+        const arr = await fetchJSON('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json');
+        const last = arr[arr.length - 1];
+        if (last && isFinite(last.ssn)) hfData.sn = Math.round(last.ssn);
+      } catch (e) {}
+
+      try {
+        const arr = await fetchJSON('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
+        const last = arr[arr.length - 1];
+        const k = last ? (last.estimated_kp != null ? last.estimated_kp : last.kp) : null;
+        if (isFinite(k)) hfData.kIndex = Math.round(k);
+      } catch (e) {
+        try {
+          const rows = await fetchJSON('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json');
+          const last = rows[rows.length - 1];
+          const k = last ? parseFloat(last[1]) : null;
+          if (isFinite(k)) hfData.kIndex = Math.round(k);
+        } catch (e2) {}
+      }
+
+      try {
+        const arr = await fetchJSON('https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json');
+        const longBand = arr.filter(x => String(x.energy || '').indexOf('0.1-0.8') !== -1);
+        const last = longBand.length ? longBand[longBand.length - 1] : arr[arr.length - 1];
+        if (last && isFinite(last.flux)) hfData.xray = classifyXray(last.flux);
+      } catch (e) {}
+
+      try {
+        const arr = await fetchJSON('https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json');
+        const last = Array.isArray(arr) ? arr[arr.length - 1] : arr;
+        if (last && isFinite(last.proton_speed)) hfData.windSpeed = Math.round(last.proton_speed);
+      } catch (e) {}
+
+      try {
+        const arr = await fetchJSON('https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json');
+        const last = Array.isArray(arr) ? arr[arr.length - 1] : arr;
+        if (last && isFinite(last.bt)) {
+          hfData.imfBt = last.bt;
+          hfData.imfBz = last.bz_gsm;
+        }
+      } catch (e) {}
+
+      hfData.updated = Date.now();
+      try {
+        localStorage.setItem(SOLAR_CACHE_KEY, JSON.stringify(hfData));
+      } catch (e) {}
+
+      updateHFPropagation();
+    }
+
+    function xrayColor(xray) {
+      if (!xray) return 'var(--text-muted)';
+      const c = xray.charAt(0);
+      if (c === 'X') return 'var(--badge-poor)';
+      if (c === 'M') return '#f97316';
+      if (c === 'C') return 'var(--accent-utc)';
+      if (c === 'B') return 'var(--accent-local)';
+      return 'var(--text-muted)';
+    }
+
+    const A_FROM_KP = [0, 3, 7, 15, 27, 48, 80, 140, 240, 400];
+
+    function updateHFPropagation() {
+      const sfi = (hfData.sfi != null) ? hfData.sfi : 100;
+      const kIndex = (hfData.kIndex != null) ? hfData.kIndex : 2;
+
+      $('hf-val-sfi').textContent = hfData.sfi != null ? hfData.sfi : '--';
+      $('hf-val-sn').textContent = hfData.sn != null ? hfData.sn : '--';
+
+      const kEl = $('hf-val-k');
+      kEl.textContent = hfData.kIndex != null ? hfData.kIndex : '--';
+      if (kIndex <= 2) kEl.style.color = 'var(--badge-good)';
+      else if (kIndex <= 4) kEl.style.color = 'var(--badge-fair)';
+      else kEl.style.color = 'var(--badge-poor)';
+
+      const xrayEl = $('hf-val-xray');
+      xrayEl.textContent = hfData.xray || '--';
+      xrayEl.style.color = xrayColor(hfData.xray);
+
+      const aIndex = A_FROM_KP[Math.min(9, Math.max(0, Math.round(kIndex)))];
+      $('hf-val-a').textContent = hfData.kIndex != null ? aIndex : '--';
+
+      $('hf-val-wind').textContent = hfData.windSpeed != null ? hfData.windSpeed : '--';
+      $('hf-val-wind-sub').textContent = hfData.imfBz != null ? 'Bz ' + hfData.imfBz + ' nT' : 'km/s';
+
+      $('hf-updated').textContent = hfData.updated
+        ? new Date(hfData.updated).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: !config.clock24 })
+        : 'sin datos';
+
+      const geoDesc = $('hf-geomag-desc');
+      if (hfData.kIndex == null) {
+        geoDesc.textContent = 'SIN DATOS';
+        geoDesc.style.color = 'var(--text-muted)';
+      } else if (hfData.kIndex <= 2) {
+        geoDesc.textContent = 'QUIETO (CONDICIONES DX ESTABLES)';
+        geoDesc.style.color = 'var(--accent-temp)';
+      } else if (hfData.kIndex === 3) {
+        geoDesc.textContent = 'INESTABLE (LIGERO RUIDO)';
+        geoDesc.style.color = 'var(--accent-utc)';
+      } else if (hfData.kIndex === 4) {
+        geoDesc.textContent = 'ACTIVO (ABSORCIÓN MODERADA)';
+        geoDesc.style.color = 'var(--accent-sat)';
+      } else {
+        geoDesc.textContent = 'TORMENTA GEOMAGNÉTICA G' + Math.min(hfData.kIndex - 4, 5);
+        geoDesc.style.color = 'var(--badge-poor)';
+      }
+
+      const day = isDaytime();
+      $('hf-daynight-status').textContent = day ? 'Modo: DÍA (Sol activo)' : 'Modo: NOCHE (Capas F2/E)';
+
+      const bands = [
+        { name: "80m", freq: "3.5 MHz", day: "poor", night: "good", tip: "DX nocturno / Regional diurno (NVIS)" },
+        { name: "40m", freq: "7.0 MHz", day: "fair", night: "good", tip: "Excelente rendimiento nocturno" },
+        { name: "30m", freq: "10.1 MHz", day: (kIndex > 3 ? "fair" : "good"), night: "good", tip: "Banda continua para CW / FT8" },
+        { name: "20m", freq: "14.0 MHz", day: "good", night: (sfi > 120 ? "good" : "fair"), tip: "La banda de referencia mundial DX" },
+        { name: "17m", freq: "18.1 MHz", day: (sfi > 100 ? "good" : "fair"), night: "poor", tip: "Aperturas diurnas estables" },
+        { name: "15m", freq: "21.0 MHz", day: (sfi > 110 ? "good" : "fair"), night: "poor", tip: "Muy abierta con SFI > 110" },
+        { name: "12m", freq: "24.9 MHz", day: (sfi > 130 ? "good" : "poor"), night: "poor", tip: "Aperturas intercontinentales con sol alto" },
+        { name: "10m", freq: "28.0 MHz", day: (sfi > 140 ? "good" : "fair"), night: "poor", tip: "Gran actividad en máximos de ciclo solar" }
+      ];
+
+      if (kIndex >= 4) {
+        bands.forEach(b => {
+          if (b.day === "good") b.day = "fair";
+          if (b.night === "good") b.night = "fair";
+        });
+      }
+
+      const tbody = $('hf-bands-body');
+      tbody.innerHTML = '';
+      bands.forEach(b => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + b.name + '</td>' +
+          '<td style="color:var(--text-muted); font-size:0.75rem;">' + b.freq + '</td>' +
+          '<td><span class="cond-badge cond-' + b.day + '">' + badgeLabel(b.day) + '</span></td>' +
+          '<td><span class="cond-badge cond-' + b.night + '">' + badgeLabel(b.night) + '</span></td>' +
+          '<td style="font-size:0.75rem; text-align:left; color:var(--text-muted);">' + b.tip + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function badgeLabel(v) {
+      return v === 'good' ? 'Buena' : (v === 'fair' ? 'Regular' : 'Pobre');
+    }
+
+    function scheduleSolar() {
+      if (solarTimer) clearInterval(solarTimer);
+      solarTimer = setInterval(fetchSolarData, 900000);
+    }
+
+    const sysState = { battery: null, charging: false, fps: 0, cpuLoad: 0 };
+
+    async function initBattery() {
+      if (!('getBattery' in navigator)) return;
+      try {
+        const battery = await navigator.getBattery();
+        const sync = () => {
+          sysState.battery = Math.round(battery.level * 100);
+          sysState.charging = battery.charging;
+        };
+        sync();
+        battery.addEventListener('levelchange', sync);
+        battery.addEventListener('chargingchange', sync);
+      } catch (e) {}
+    }
+
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+    function fpsLoop(now) {
+      frameCount++;
+      if (now - lastFpsTime >= 1000) {
+        sysState.fps = Math.round(frameCount * 1000 / (now - lastFpsTime));
+        frameCount = 0;
+        lastFpsTime = now;
+      }
+      requestAnimationFrame(fpsLoop);
+    }
+    requestAnimationFrame(fpsLoop);
+
+    let lastLagSample = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      const drift = Math.max(0, now - lastLagSample - 100);
+      lastLagSample = now;
+      const instant = Math.min(100, (drift / 100) * 100);
+      sysState.cpuLoad = Math.round(sysState.cpuLoad * 0.7 + instant * 0.3);
+    }, 100);
+
+    function updateSystemStats() {
+      const cpuEl = $('sys-cpu');
+      const ramEl = $('sys-ram');
+      const batEl = $('sys-bat');
+
+      const cores = navigator.hardwareConcurrency || '?';
+      cpuEl.textContent = '~' + sysState.cpuLoad + '% · ' + cores + ' núcleos';
+
+      const totalRam = navigator.deviceMemory ? navigator.deviceMemory + ' GB' : null;
+      const usedRam = (performance.memory && performance.memory.usedJSHeapSize)
+        ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB'
+        : null;
+      let ramText;
+      if (usedRam && totalRam) ramText = usedRam + ' / ' + totalRam;
+      else if (usedRam) ramText = usedRam + ' usada';
+      else ramText = totalRam || 'N/D';
+      ramEl.textContent = ramText;
+
+      if (sysState.battery != null) {
+        batEl.textContent = sysState.battery + '%' + (sysState.charging ? ' · cargando' : '');
+      } else {
+        batEl.textContent = 'N/D';
+      }
+
+      if (sysState.battery != null && sysState.battery < 20 && !sysState.charging) {
+        batEl.classList.add('batt-low');
+      } else {
+        batEl.classList.remove('batt-low');
+      }
+    }
+
+    function updateNetStatus() {
+      const el = $('net-status');
+      if (navigator.onLine) {
+        let text = 'EN LÍNEA';
+        if (navigator.connection && navigator.connection.effectiveType) {
+          text += ' · ' + navigator.connection.effectiveType.toUpperCase();
+        }
+        el.textContent = text;
+        el.className = 'online';
+      } else {
+        el.textContent = 'SIN CONEXIÓN';
+        el.className = 'offline';
+      }
+    }
+
+    let wakeLock = null;
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    window.addEventListener('pointerdown', () => requestWakeLock(), { once: true });
+
+    function refreshAll() {
+      fetchWeather();
+      fetchSolarData();
+      fetchTLEs();
+    }
+
+    $('btn-refresh').addEventListener('click', refreshAll);
+
+    window.addEventListener('online', updateNetStatus);
+    window.addEventListener('offline', updateNetStatus);
+
+    const modal = $('settings-modal');
+
+    $('btn-settings').onclick = () => {
+      $('cfg-name').value = config.name;
+      $('cfg-lat').value = config.lat;
+      $('cfg-lon').value = config.lon;
+      $('cfg-alt').value = config.altMeters;
+      $('cfg-refresh').value = config.refreshMinutes;
+      $('cfg-temp-unit').value = config.tempUnit;
+      $('cfg-wind-unit').value = config.windUnit;
+      $('cfg-clock24').value = String(config.clock24);
+      modal.style.display = 'flex';
+    };
+
+    $('btn-get-gps').onclick = () => {
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            $('cfg-lat').value = pos.coords.latitude.toFixed(4);
+            $('cfg-lon').value = pos.coords.longitude.toFixed(4);
+            if (pos.coords.altitude) $('cfg-alt').value = Math.round(pos.coords.altitude);
+            alert("Ubicación GPS obtenida con éxito.");
+          },
+          err => alert('Error GPS: ' + err.message),
+          { enableHighAccuracy: true }
+        );
+      } else {
+        alert("Geolocalización no soportada.");
+      }
+    };
+
+    $('btn-cfg-cancel').onclick = () => { modal.style.display = 'none'; };
+
+    $('btn-cfg-save').onclick = () => {
+      const lat = parseFloat($('cfg-lat').value);
+      const lon = parseFloat($('cfg-lon').value);
+      const alt = parseInt($('cfg-alt').value, 10);
+      const refresh = parseInt($('cfg-refresh').value, 10);
+
+      if (!isFinite(lat) || lat < -90 || lat > 90) { alert('Latitud inválida (entre -90 y 90).'); return; }
+      if (!isFinite(lon) || lon < -180 || lon > 180) { alert('Longitud inválida (entre -180 y 180).'); return; }
+      if (!isFinite(alt) || alt < 0) { alert('Altitud inválida (mayor o igual a 0).'); return; }
+      if (!isFinite(refresh) || refresh < 2 || refresh > 60) { alert('Refresco inválido (entre 2 y 60 minutos).'); return; }
+
+      config.name = $('cfg-name').value.trim() || DEFAULT_CONFIG.name;
+      config.lat = lat;
+      config.lon = lon;
+      config.altMeters = alt;
+      config.refreshMinutes = refresh;
+      config.tempUnit = $('cfg-temp-unit').value;
+      config.windUnit = $('cfg-wind-unit').value;
+      config.clock24 = $('cfg-clock24').value === 'true';
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      } catch (e) {}
+
+      modal.style.display = 'none';
+
+      updateClocks();
+      fetchWeather();
+      scheduleWeather();
+      fetchSolarData();
+      calculateRealPasses();
+    };
+
+    $('btn-fullscreen').onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen();
+      }
+    };
+
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    loadSolarCache();
+    updateNetStatus();
+    initBattery();
+    updateSystemStats();
+    setInterval(updateSystemStats, 3000);
+    requestWakeLock();
+
+    fetchWeather();
+    scheduleWeather();
+    fetchSolarData();
+    scheduleSolar();
+
+    setTimeout(calculateRealPasses, 400);
+    setTimeout(fetchTLEs, 300);
+    if (passTimer) clearInterval(passTimer);
+    passTimer = setInterval(calculateRealPasses, 3600000);
+  </script>
+</body>
+</html>
